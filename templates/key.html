@@ -3,6 +3,7 @@
 {% block body %}
 <p><small><a href="/keys">Keys</a> /</small></p>
 <h1>{{ key.name }} <code>&hellip;{{ key.suffix }}</code></h1>
+<p><small>{% if key.expired %}Expired{% else %}Expires{% endif %} {{ key.expires }} UTC.</small></p>
 
 {% if secret %}
 <p><strong>Copy this key now.</strong> <small>It is shown this once and is not recoverable: only

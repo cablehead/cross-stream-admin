@@ -13,6 +13,39 @@ export def valid-label [label: string] {
   ($label =~ '^[a-z0-9][a-z0-9-]{0,31}$') and ($label not-in ["admin" "www" "placeholder" "git"])
 }
 
+# Keys expire. `expires` in a key's meta is when (UTC, RFC 3339), and git-host and the admin's
+# /api check it. The key's frame on `site.token` carries an xs TTL ending at the same moment, so
+# the store drops it; the date check covers an older xs that returns a frame until its sweep.
+#
+# The lifetimes the add form offers. A new key gets KEY_LIFE unless another is chosen.
+export const KEY_LIVES = [
+  {id: "10m", label: "10 minutes", span: 10min}
+  {id: "1h", label: "1 hour", span: 1hr}
+  {id: "1d", label: "1 day", span: 1day}
+  {id: "3d", label: "3 days", span: 3day}
+  {id: "1w", label: "1 week", span: 1wk}
+  {id: "1mo", label: "1 month", span: 30day}
+  {id: "1y", label: "1 year", span: 365day}
+]
+export const KEY_LIFE = "1d"
+# Keys made before keys expired have no `expires`. They, and the plaintext keys in tokens.json,
+# expire at LEGACY_END, a year after expiry came in.
+export const LEGACY_END = "2027-12-05T00:00:00Z"
+
+# When a key expires: its `expires`, or LEGACY_END for a key made before keys expired.
+export def key-end [meta: record] {
+  let e = ($meta.expires? | default "")
+  try { (if ($e | is-empty) { $LEGACY_END } else { $e }) | into datetime } catch { 0 | into datetime }
+}
+
+export def key-live [meta: record] { (key-end $meta) > (date now) }
+
+# The TTL a key's frame is appended with: the time it has left.
+export def key-ttl [meta: record] {
+  let ms = ((key-end $meta) - (date now)) / 1ms | into int
+  $"time:([$ms 1] | math max)"
+}
+
 # The registry is app:app 0660, so both the admin (root) and git-host (app) write it.
 export def load-registry [] { if ($REGISTRY | path exists) { open $REGISTRY } else { [] } }
 

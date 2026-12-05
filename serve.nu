@@ -62,10 +62,10 @@ def store-cat [topic: string] {
   }
 }
 
-def store-append [topic: string, meta: record] {
+def store-append [topic: string, meta: record, ttl: string = "forever"] {
   let m = ($meta | to json --raw | encode base64)
   (^curl -s --unix-socket $STORE_SOCK -X POST --data "" -H $"xs-meta: ($m)"
-    $"http://localhost/append/($topic)?ttl=forever" | complete)
+    $"http://localhost/append/($topic)?ttl=($ttl)" | complete)
 }
 
 def store-remove [id: string] {
@@ -100,6 +100,8 @@ def all-keys [] {
         name: ($f.meta?.name? | default "unnamed")
         suffix: ($f.meta?.suffix? | default "")
         created: ($f.meta?.created? | default "")
+        expires: (key-end ($f.meta? | default {}) | date to-timezone UTC | format date "%Y-%m-%d %H:%M")
+        expired: (not (key-live ($f.meta? | default {})))
       } | merge (key-scope ($f.meta? | default {})) }
     | each {|k| $k | insert reach (reach $k) }
     | sort-by id --reverse
@@ -109,27 +111,32 @@ def all-keys [] {
 def keys-for [label: string] { all-keys | where {|k| $k.every or ($label in $k.sites) } }
 
 # Mint a key and return {id, secret}, or null. The caller shows the secret once; we keep the
-# hash.
-def mint-key [name: string, every: bool, sites: list] {
+# hash. The key expires `life` from now, one of the KEY_LIVES ids.
+def mint-key [name: string, every: bool, sites: list, life: string = $KEY_LIFE] {
+  let span = ($KEY_LIVES | where id == $life | get 0.span)
   let secret = (random chars --length 32)
-  let r = (store-append $KEY_TOPIC {
+  let meta = ({
     name: $name, every: $every, sites: $sites, manage: false
     hash: ($secret | hash sha256)
     suffix: ($secret | str substring (-6..))
     created: (date now | format date "%Y-%m-%d")
+    expires: ((date now) + $span | date to-timezone UTC | format date "%+")
   })
+  let r = (store-append $KEY_TOPIC $meta (key-ttl $meta))
   let id = (try { $r.stdout | from json | get id } catch { null })
   if ($r.exit_code != 0) or ($id | is-empty) { null } else { {id: $id, secret: $secret} }
 }
 
 # Change where a key pushes. Frames don't change, so this appends the key again with its new
 # sites, then removes the old frame. In between, both frames hold the same hash and the key
-# reaches the sites of either, never a site neither names. Returns the new frame's id, or null.
+# reaches the sites of either, never a site neither names. The copy keeps the key's `expires`,
+# and its TTL is the time the key has left. Returns the new frame's id, or null, which is also
+# the answer for a key that has expired.
 def rescope-key [id: string, every: bool, sites: list, manage: bool] {
   let old = (store-cat $KEY_TOPIC | where id == $id | get -o 0)
-  if ($old | is-empty) { null } else {
+  if ($old | is-empty) or not (key-live $old.meta) { null } else {
     let meta = ($old.meta | reject -o label | merge {every: $every, sites: $sites, manage: $manage})
-    let r = (store-append $KEY_TOPIC $meta)
+    let r = (store-append $KEY_TOPIC $meta (key-ttl $meta))
     let new = (try { $r.stdout | from json | get id } catch { null })
     if ($r.exit_code != 0) or ($new | is-empty) { null } else {
       store-remove $id
@@ -338,7 +345,7 @@ def site-page [label: string, user: string, cfg: record, tab: string, new_key: s
 
 # The account's push keys, one row per key.
 def keys-page [user: string, cfg: record] {
-  {tenant: $cfg.tenant, user: $user, keys: (all-keys)} | .mj $"($TPL)/keys.html"
+  {tenant: $cfg.tenant, user: $user, keys: (all-keys), lives: ($KEY_LIVES | select id label), life: $KEY_LIFE} | .mj $"($TPL)/keys.html"
 }
 
 # One key: where it pushes, and the sites it could. `secret` is set only on the response that
@@ -626,7 +633,7 @@ def key-scopes [req: record] {
   let decoded = (try { $h | str replace 'Basic ' '' | decode base64 | decode utf-8 } catch { "" })
   let parts = ($decoded | split row ':')
   let keys = (store-cat $KEY_TOPIC
-    | where {|f| ($f.meta?.hash? | default "" | is-not-empty) }
+    | where {|f| ($f.meta?.hash? | default "" | is-not-empty) and (key-live $f.meta) }
     | each {|f| {hash: $f.meta.hash} | merge (key-scope $f.meta) })
   [($parts.0? | default "") ($parts.1? | default "")]
     | where {|c| $c != "" }
@@ -797,11 +804,15 @@ def do-restart [label: string] {
           # reason do-create is: a secret does not belong in a URL.
           "/keys/create" => {
             if ($sess | is-empty) { resp "unauthorized" 401 {} } else if ($req.method != "POST") { resp "method not allowed" 405 {} } else {
-              let name = ((parse-form $body).name? | default "" | str trim)
+              let form = (parse-form $body)
+              let name = ($form.name? | default "" | str trim)
+              let life = ($form.life? | default $KEY_LIFE)
               if not (valid-key-name $name) {
                 resp "name it something, up to 32 of letters, digits, space, dot or dash" 400 {}
+              } else if $life not-in ($KEY_LIVES | get id) {
+                resp $"a key lasts one of: ($KEY_LIVES | get id | str join ', ')" 400 {}
               } else {
-                let minted = (mint-key $name false [])
+                let minted = (mint-key $name false [] $life)
                 if ($minted | is-empty) { resp "the key store did not answer" 500 {} } else {
                   key-page $minted.id (who-of $sess) $cfg $minted.secret
                 }

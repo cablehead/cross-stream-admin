@@ -21,7 +21,7 @@ const KEY_TOPIC = "site.token"
 
 # A push key is one frame on `site.token`, appended by the admin over this process's own
 # store socket. Its meta carries everything about the key except the key:
-#   {name, hash, suffix, created, every, sites, manage}
+#   {name, hash, suffix, created, every, sites, manage, expires?}
 # `hash` is sha256 of the secret. The secret itself is never written down, so this store,
 # a backup of it, or a screenshot of the admin page cannot be pushed with. `every: true` lets
 # the key push to every site, including ones made after it; otherwise `sites` lists the labels
@@ -42,7 +42,7 @@ def key-scope [meta: record] {
 def load-keys [] {
   try {
     .cat --topic $KEY_TOPIC
-      | where {|f| ($f.meta?.hash? | default "" | is-not-empty) }
+      | where {|f| ($f.meta?.hash? | default "" | is-not-empty) and (key-live $f.meta) }
       | each {|f| {id: $f.id, name: ($f.meta.name? | default "unnamed"), hash: $f.meta.hash} | merge (key-scope $f.meta) }
   } catch { [] }
 }
@@ -58,7 +58,7 @@ def scope-for-secret [secret: string, keys: list] {
     let hit = ($keys | where hash == ($secret | hash sha256) | get -o 0)
     if ($hit | is-not-empty) { $hit | select id name every sites manage } else {
       let label = ((load-tokens) | get -o $secret)
-      if ($label | is-empty) { null } else { {id: null, name: "legacy", every: false, sites: [$label], manage: false} }
+      if ($label | is-empty) or not (key-live {}) { null } else { {id: null, name: "legacy", every: false, sites: [$label], manage: false} }
     }
   }
 }
@@ -117,7 +117,8 @@ def grant [key: record, label: string] {
   let old = (.cat --topic $KEY_TOPIC | where id == $key.id | get -o 0)
   if ($old | is-empty) { return }
   let sites = ($key.sites | append $label | uniq | sort)
-  .append $KEY_TOPIC --ttl forever --meta ($old.meta | reject -o label | merge {sites: $sites}) | ignore
+  let meta = ($old.meta | reject -o label | merge {sites: $sites})
+  .append $KEY_TOPIC --ttl (key-ttl $meta) --meta $meta | ignore
   .remove $key.id
 }
 

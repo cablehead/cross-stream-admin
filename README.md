@@ -22,7 +22,10 @@ git-push path it offers tenants.
   including sites made after it, or the sites ticked on its page (`/k/<id>`). A site's page
   lists the keys that reach it. A key ticked "Makes a site" also makes a site by pushing to one
   that doesn't exist yet: git-host creates it the way "Create site" does, and adds it to the
-  key's sites. Only the login can tick it.
+  key's sites. Only the login can tick it. Keys expire. A new key lasts 1 day unless another option
+  is picked, from 10 minutes to 1 year, and existing keys expire on December 5, 2027. git-host and
+  `/api` check `expires` in the key's meta, and the key's frame gets an xs TTL that ends at the
+  same time, so the store deletes it too.
 - **Push to deploy.** The tenant pushes to `git.<tenant>.cross.stream/<label>.git`. The
   [git-host](git-host/) gateway checks the tree out
   into `/home/app/sites/<label>/repo` and restarts `site@<label>`. Each push redeploys.

@@ -3,6 +3,14 @@
 What's new for sites on cross.stream, newest first. The same list is at `/api/changes` as JSON,
 for an agent to read: `curl https://admin.<tenant>.cross.stream/api/changes`.
 
+## 2026-12-05: Keys expire
+
+All access keys now expire. Existing keys expire on December 5, 2027. The default expiry for a new
+key is 1 day, and the options are 10 minutes, 1 hour, 1 day, 3 days, 1 week, 1 month and 1 year.
+
+Once a key expires, it can't push, `/api` answers it with 401, and it leaves `/keys`. To keep
+pushing, add a new key before the old one expires and switch your remote to it.
+
 ## 2026-11-24: A key can make a site by pushing to it
 
 A key with "Makes a site" ticked on its page (`/k/<id>`) creates a site when it pushes to a label
