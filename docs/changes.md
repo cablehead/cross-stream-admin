@@ -3,12 +3,16 @@
 What's new for sites on cross.stream, newest first. The same list is at `/api/changes` as JSON,
 for an agent to read: `curl https://admin.<tenant>.cross.stream/api/changes`.
 
-## 2026-12-05: Every key expires
+## 2026-12-05: Keys expire
 
-When you add a key on `/keys`, pick how long it lasts: 10 minutes, 1 hour, 1 day, 3 days, 1 week,
-1 month or 1 year. It's 1 day unless you pick another. An expired key stops pushing and reading
-logs at that moment, UTC, and drops off `/keys`. Changing a key's sites keeps its expiry. Keys
-added before this expire on 2027-12-05.
+Every key now stops working at a set time. When you add a key on `/keys`, you choose when it
+expires: in 10 minutes, 1 hour, 1 day, 3 days, 1 week, 1 month or 1 year. The form starts on 1
+day. The time shows on `/keys` and on the key's page, in UTC. After it, the key can't push or
+read logs, and it leaves `/keys`. Changing which sites a key reaches doesn't change when it
+expires.
+
+Keys added before today expire on 2027-12-05. To keep pushing past a key's expiry, add a new key
+and switch your remote to it.
 
 ## 2026-11-24: A key can make a site by pushing to it
 

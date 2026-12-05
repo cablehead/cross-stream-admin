@@ -13,11 +13,12 @@ export def valid-label [label: string] {
   ($label =~ '^[a-z0-9][a-z0-9-]{0,31}$') and ($label not-in ["admin" "www" "placeholder" "git"])
 }
 
-# Every key ends. Its meta's `expires` is when (UTC, RFC 3339), and its frame on `site.token`
-# carries the same moment as an xs TTL, so the store hides the frame once it passes. The date is
-# checked too, for a store that keeps showing a frame past its TTL until a sweep.
+# Keys expire. A key's meta holds `expires`, the moment it stops working (UTC, RFC 3339), and its
+# frame on `site.token` is appended with an xs TTL that runs out at the same moment, so the store
+# drops the frame too. git-host and the admin's /api also check the date themselves, because an
+# older xs can still return a frame after its TTL, until its sweep.
 #
-# How long a new key lasts, as the add form offers it; a day unless picked, a year at most.
+# The lifetimes the add form offers. A new key gets KEY_LIFE unless another is chosen.
 export const KEY_LIVES = [
   {id: "10m", label: "10 minutes", span: 10min}
   {id: "1h", label: "1 hour", span: 1hr}
@@ -28,11 +29,11 @@ export const KEY_LIVES = [
   {id: "1y", label: "1 year", span: 365day}
 ]
 export const KEY_LIFE = "1d"
-# Keys made before keys ended, which have no `expires`, and the plaintext tokens.json, end here:
-# a year from when expiry came in.
+# Keys made before keys expired have no `expires`. They, and the plaintext keys in tokens.json,
+# expire at LEGACY_END, a year after expiry came in.
 export const LEGACY_END = "2027-12-05T00:00:00Z"
 
-# When a key ends: its `expires`, or LEGACY_END for one made before keys ended.
+# When a key expires: its `expires`, or LEGACY_END for a key made before keys expired.
 export def key-end [meta: record] {
   let e = ($meta.expires? | default "")
   try { (if ($e | is-empty) { $LEGACY_END } else { $e }) | into datetime } catch { 0 | into datetime }

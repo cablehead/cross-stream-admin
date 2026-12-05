@@ -111,7 +111,7 @@ def all-keys [] {
 def keys-for [label: string] { all-keys | where {|k| $k.every or ($label in $k.sites) } }
 
 # Mint a key and return {id, secret}, or null. The caller shows the secret once; we keep the
-# hash. The key ends `life` from now, one of KEY_LIVES.
+# hash. The key expires `life` from now, one of the KEY_LIVES ids.
 def mint-key [name: string, every: bool, sites: list, life: string = $KEY_LIFE] {
   let span = ($KEY_LIVES | where id == $life | get 0.span)
   let secret = (random chars --length 32)
@@ -129,8 +129,9 @@ def mint-key [name: string, every: bool, sites: list, life: string = $KEY_LIFE] 
 
 # Change where a key pushes. Frames don't change, so this appends the key again with its new
 # sites, then removes the old frame. In between, both frames hold the same hash and the key
-# reaches the sites of either, never a site neither names. The copy keeps the key's end, so its
-# TTL is the time the key has left. Returns the new frame's id, or null; null for an ended key.
+# reaches the sites of either, never a site neither names. The copy keeps the key's `expires`,
+# and its TTL is the time the key has left. Returns the new frame's id, or null, which is also
+# the answer for a key that has expired.
 def rescope-key [id: string, every: bool, sites: list, manage: bool] {
   let old = (store-cat $KEY_TOPIC | where id == $id | get -o 0)
   if ($old | is-empty) or not (key-live $old.meta) { null } else {
