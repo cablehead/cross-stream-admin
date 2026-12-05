@@ -22,8 +22,6 @@ const TOKENS = "/home/app/git/tokens.json"
 # shared secret between the admin and git-host, and nothing to rotate or leak.
 const STORE_SOCK = "/home/app/git/store/sock"
 const KEY_TOPIC = "site.token"
-# How long a new key may last, in days, as the add form offers; 0 never ends.
-const KEY_DAYS = [0 1 7 30 90 365]
 const ASSETS = "/home/app/admin/assets"
 const TPL = "/home/app/admin/templates"
 const SHOTS = "/home/app/admin/screenshots"
@@ -102,7 +100,7 @@ def all-keys [] {
         name: ($f.meta?.name? | default "unnamed")
         suffix: ($f.meta?.suffix? | default "")
         created: ($f.meta?.created? | default "")
-        expires: ($f.meta?.expires? | default "" | if ($in | is-empty) { "never" } else { into datetime | format date "%Y-%m-%d %H:%M" })
+        expires: (key-end ($f.meta? | default {}) | date to-timezone UTC | format date "%Y-%m-%d %H:%M")
         expired: (not (key-live ($f.meta? | default {})))
       } | merge (key-scope ($f.meta? | default {})) }
     | each {|k| $k | insert reach (reach $k) }
@@ -113,15 +111,17 @@ def all-keys [] {
 def keys-for [label: string] { all-keys | where {|k| $k.every or ($label in $k.sites) } }
 
 # Mint a key and return {id, secret}, or null. The caller shows the secret once; we keep the
-# hash. A key given `days` ends that many days from now; 0 never ends.
-def mint-key [name: string, every: bool, sites: list, days: int = 0] {
+# hash. The key ends `life` from now, one of KEY_LIVES.
+def mint-key [name: string, every: bool, sites: list, life: string = $KEY_LIFE] {
+  let span = ($KEY_LIVES | where id == $life | get 0.span)
   let secret = (random chars --length 32)
   let meta = ({
     name: $name, every: $every, sites: $sites, manage: false
     hash: ($secret | hash sha256)
     suffix: ($secret | str substring (-6..))
     created: (date now | format date "%Y-%m-%d")
-  } | merge (if $days > 0 { {expires: ((date now) + ($days * 1day) | date to-timezone UTC | format date "%+")} } else { {} }))
+    expires: ((date now) + $span | date to-timezone UTC | format date "%+")
+  })
   let r = (store-append $KEY_TOPIC $meta (key-ttl $meta))
   let id = (try { $r.stdout | from json | get id } catch { null })
   if ($r.exit_code != 0) or ($id | is-empty) { null } else { {id: $id, secret: $secret} }
@@ -344,7 +344,7 @@ def site-page [label: string, user: string, cfg: record, tab: string, new_key: s
 
 # The account's push keys, one row per key.
 def keys-page [user: string, cfg: record] {
-  {tenant: $cfg.tenant, user: $user, keys: (all-keys)} | .mj $"($TPL)/keys.html"
+  {tenant: $cfg.tenant, user: $user, keys: (all-keys), lives: ($KEY_LIVES | select id label), life: $KEY_LIFE} | .mj $"($TPL)/keys.html"
 }
 
 # One key: where it pushes, and the sites it could. `secret` is set only on the response that
@@ -805,13 +805,13 @@ def do-restart [label: string] {
             if ($sess | is-empty) { resp "unauthorized" 401 {} } else if ($req.method != "POST") { resp "method not allowed" 405 {} } else {
               let form = (parse-form $body)
               let name = ($form.name? | default "" | str trim)
-              let days = (try { $form.days? | default "0" | into int } catch { -1 })
+              let life = ($form.life? | default $KEY_LIFE)
               if not (valid-key-name $name) {
                 resp "name it something, up to 32 of letters, digits, space, dot or dash" 400 {}
-              } else if $days not-in $KEY_DAYS {
-                resp $"a key lasts one of these many days, 0 for never: ($KEY_DAYS | str join ', ')" 400 {}
+              } else if $life not-in ($KEY_LIVES | get id) {
+                resp $"a key lasts one of: ($KEY_LIVES | get id | str join ', ')" 400 {}
               } else {
-                let minted = (mint-key $name false [] $days)
+                let minted = (mint-key $name false [] $life)
                 if ($minted | is-empty) { resp "the key store did not answer" 500 {} } else {
                   key-page $minted.id (who-of $sess) $cfg $minted.secret
                 }

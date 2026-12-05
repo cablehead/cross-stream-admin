@@ -58,7 +58,7 @@ def scope-for-secret [secret: string, keys: list] {
     let hit = ($keys | where hash == ($secret | hash sha256) | get -o 0)
     if ($hit | is-not-empty) { $hit | select id name every sites manage } else {
       let label = ((load-tokens) | get -o $secret)
-      if ($label | is-empty) { null } else { {id: null, name: "legacy", every: false, sites: [$label], manage: false} }
+      if ($label | is-empty) or not (key-live {}) { null } else { {id: null, name: "legacy", every: false, sites: [$label], manage: false} }
     }
   }
 }
