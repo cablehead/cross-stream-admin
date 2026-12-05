@@ -22,7 +22,8 @@ git-push path it offers tenants.
   including sites made after it, or the sites ticked on its page (`/k/<id>`). A site's page
   lists the keys that reach it. A key ticked "Makes a site" also makes a site by pushing to one
   that doesn't exist yet: git-host creates it the way "Create site" does, and adds it to the
-  key's sites. Only the login can tick it.
+  key's sites. Only the login can tick it. A key can expire: it is added with a lifetime, stored
+  as `expires` and as its frame's TTL, and stops working when that passes.
 - **Push to deploy.** The tenant pushes to `git.<tenant>.cross.stream/<label>.git`. The
   [git-host](git-host/) gateway checks the tree out
   into `/home/app/sites/<label>/repo` and restarts `site@<label>`. Each push redeploys.

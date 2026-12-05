@@ -13,6 +13,24 @@ export def valid-label [label: string] {
   ($label =~ '^[a-z0-9][a-z0-9-]{0,31}$') and ($label not-in ["admin" "www" "placeholder" "git"])
 }
 
+# A key can end. Its meta's `expires` is when (UTC, RFC 3339), and its frame on `site.token`
+# carries the same moment as an xs TTL, so the store hides the frame once it passes. The date is
+# checked too, for a store that keeps showing a frame past its TTL until a sweep. A key with no
+# `expires` never ends, and its frame's TTL is `forever`.
+export def key-live [meta: record] {
+  let e = ($meta.expires? | default "")
+  ($e | is-empty) or ((try { $e | into datetime } catch { 0 | into datetime }) > (date now))
+}
+
+# The TTL a key's frame is appended with: the time it has left, or forever.
+export def key-ttl [meta: record] {
+  let e = ($meta.expires? | default "")
+  if ($e | is-empty) { "forever" } else {
+    let ms = (($e | into datetime) - (date now)) / 1ms | into int
+    $"time:([$ms 1] | math max)"
+  }
+}
+
 # The registry is app:app 0660, so both the admin (root) and git-host (app) write it.
 export def load-registry [] { if ($REGISTRY | path exists) { open $REGISTRY } else { [] } }
 
