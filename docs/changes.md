@@ -7,8 +7,8 @@ for an agent to read: `curl https://admin.<tenant>.cross.stream/api/changes`.
 
 Every key now stops working at a set time. When you add a key on `/keys`, you choose when it
 expires: in 10 minutes, 1 hour, 1 day, 3 days, 1 week, 1 month or 1 year. The form starts on 1
-day. The time shows on `/keys` and on the key's page, in UTC. After it, the key can't push or
-read logs, and it leaves `/keys`. Changing which sites a key reaches doesn't change when it
+day. The time shows on `/keys` and on the key's page, in UTC. After it, the key can't push,
+`/api` answers it with 401, and it leaves `/keys`. Changing which sites a key reaches doesn't change when it
 expires.
 
 Keys added before today expire on 2027-12-05. To keep pushing past a key's expiry, add a new key
