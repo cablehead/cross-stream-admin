@@ -69,8 +69,7 @@
 <p><small>A key lets git push to its sites, and lets a script list them and read their logs
 through <code>/api/sites</code>. It reaches every site, or the sites you pick on its page. Name keys for where
 they live, so the last few characters tell you which is which.</small></p>
-<p><small>A key stops working when it expires, at the time in its expires column (UTC). You set
-that time when you add the key. After it, pushes and log reads with the key are refused, and the
-key leaves this list. To keep pushing, add a new key before the old one expires and switch your
-remotes to it. Both keys work until the old one expires or you delete it.</small></p>
+<p><small>A key stops working and drops off this list at its expiry, the time you pick when you
+add it, shown here in UTC. To keep pushing, add a new key before then and switch your remotes to
+it.</small></p>
 {% endblock %}

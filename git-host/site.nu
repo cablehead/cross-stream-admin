@@ -13,10 +13,9 @@ export def valid-label [label: string] {
   ($label =~ '^[a-z0-9][a-z0-9-]{0,31}$') and ($label not-in ["admin" "www" "placeholder" "git"])
 }
 
-# Keys expire. A key's meta holds `expires`, the moment it stops working (UTC, RFC 3339), and its
-# frame on `site.token` is appended with an xs TTL that runs out at the same moment, so the store
-# drops the frame too. git-host and the admin's /api also check the date themselves, because an
-# older xs can still return a frame after its TTL, until its sweep.
+# Keys expire. `expires` in a key's meta is when (UTC, RFC 3339), and git-host and the admin's
+# /api check it. The key's frame on `site.token` carries an xs TTL ending at the same moment, so
+# the store drops it; the date check covers an older xs that returns a frame until its sweep.
 #
 # The lifetimes the add form offers. A new key gets KEY_LIFE unless another is chosen.
 export const KEY_LIVES = [
