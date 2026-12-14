@@ -193,13 +193,17 @@ def unit-for [label: string] { $BUILTIN | get -o $label | get -o unit | default 
 # a label we will show a log for: a real site, or one of the VM's own units
 def log-label [label: string] { (valid-label $label) or (builtin? $label) }
 
+# Each session gets a random id (sid) when an admin signs in. The session cookie is a
+# hash of the session's contents, so the random id makes every cookie different and
+# impossible to guess. Sessions saved before this change have no sid. They are refused,
+# so those admins sign in again.
 def load-session [req: record, ss: record] {
   let hash = (cookie $req "session")
   if ($hash | is-empty) { null } else {
     let v = (do $ss.get $hash)
     if ($v | is-empty) { null } else {
       let p = ($v | from json)
-      if ("sub" in ($p | columns)) { $p } else { null }
+      if ("sub" in ($p | columns)) and ("sid" in ($p | columns)) { $p } else { null }
     }
   }
 }
@@ -737,7 +741,7 @@ def do-restart [label: string] {
       "admin not configured" | metadata set { merge {'http.response': {status: 503}} }
     } else {
       if ($req.path | str starts-with "/api/") { return (api $req $cfg) }
-      let ss = (make-file-store $"($AUTH_DIR)/sessions")
+      let ss = (make-file-store $"($AUTH_DIR)/sessions" --ttl 30day)
       let sess = (load-session $req $ss)
       # gated areas that aren't a single fixed path: the gallery and per-site pages
       if ($req.path | str starts-with "/screenshots") {
@@ -776,7 +780,7 @@ def do-restart [label: string] {
             } else if not (is-allowed "discord" {id: $payload.sub} $cfg.allowlist) {
               resp $"($payload.sub) is not on the allowlist" 403 {}
             } else {
-              let hash = ({sub: $payload.sub, username: ($payload.name? | default "")} | to json | do $ss.set)
+              let hash = ({sub: $payload.sub, username: ($payload.name? | default ""), sid: (random binary 32 | encode hex)} | to json | do $ss.set)
               resp "" 302 {Location: "/", "Set-Cookie": [$"session=($hash); Path=/; HttpOnly; Secure; SameSite=Lax" "authnonce=; Path=/; Max-Age=0"]}
             }
           }
