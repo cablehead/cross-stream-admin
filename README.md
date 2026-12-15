@@ -29,8 +29,9 @@ git-push path it offers tenants.
 - **Push to deploy.** The tenant pushes to `git.<tenant>.cross.stream/<label>.git`. The
   [git-host](git-host/) gateway checks the tree out
   into `/home/app/sites/<label>/repo` and restarts `site@<label>`. Each push redeploys.
-- **Per-site page** (`/s/<label>`). Shows the push commands, the unit state, a restart button,
-  which http-nu features the site opted into (see the site contract), and a live log.
+- **Per-site page** (`/s/<label>`). Shows the site's own facts: its remote, the keys that reach
+  it, its http-nu version, the features it opted into, the unit state, a restart button, and a
+  live log. Each links to its section of the guide rather than restating it.
 - **Live log.** `/s/<label>/logs` is one long-lived SSE read that tails
   `journalctl -u site@<label>` and appends a row per line, rendered by Datastar. Everything the
   view needs is a parameter of that one request, so there is no shared state and no second
@@ -49,6 +50,9 @@ serve.nu               # the app (an http-nu handler)
 templates/             # minijinja pages (base, login, dashboard, site, docs, screenshots)
 git-host/              # the push gateway + deploy hooks (own unit, runs as app)
 docs/site-guide.md     # the tenant-facing guide, rendered at /docs via `.md`
+docs/auth.nu           # sign in with Discord for a site, served at /docs/auth.nu (a copy of
+                       #   cross-stream-site-auth's)
+docs/changes.md        # what's new for sites, served as JSON at /api/changes
 assets/                # Stellar tokens (stellar.css) + base.css + admin.css + fonts
 oauth/                 # shared OAuth lib (challenge/CSRF, providers). Dormant here: the
                        #   tenant verifies broker tokens, it does not talk to Discord itself
@@ -71,22 +75,9 @@ config). Per-site `env`, a `state/` dir, and a `store/` dir live beside `repo/` 
 
 Tenant-facing detail lives in [`docs/site-guide.md`](docs/site-guide.md), which the admin renders
 at `/docs` through http-nu's `.md`. That file is the single source; don't restate it here or in
-the templates. In short: the repo directory is rebuilt on every push, `$env.SITE_STATE` persists
-and is where a SQLite file belongs, and a tool we don't ship should be committed as a static
-binary built for the guide's stated target.
-
-A repo may also carry a `cross-stream.nuon` manifest to opt into http-nu features. Everything is
-off by default:
-
-```
-{ store: true, services: true, datastar: true, plugins: ["polars"] }
-```
-
-`store` enables the embedded event store, `services` enables actors/services/actions (and
-implies `store`), and `datastar` serves the Datastar bundle. Those three booleans are the whole
-vocabulary. The git-host hook whitelists these keys and builds the flags itself, so a repo
-declares intent and can never inject raw args like `--expose` or `--tls`. An unknown key or
-malformed nuon is rejected at push time, with the reason printed in the `git push` output.
+the templates. It lists the `cross-stream.nuon` manifest keys in full. The git-host hook
+whitelists those keys and builds the flags itself, so a repo declares intent and can never inject
+raw args like `--expose` or `--tls`.
 
 ## Instance state (never committed, `.gitignore`d)
 

@@ -302,8 +302,10 @@ def site-nav [label: string, tab: string, reg: list] {
   }}
 }
 
-# A site's own page. Two tabs over one template: `detail` (push commands, features, restart) and
-# `logs` (the live tail). Also the create-landing -- create redirects to the detail tab.
+# A site's own page. Two tabs over one template: `detail` (the site's own facts: its remote, the
+# keys that reach it, its http-nu version, its features, and restart, each linked to its section
+# of the guide) and `logs` (the live tail). Also the create-landing -- create redirects to the
+# detail tab.
 def site-page [label: string, user: string, cfg: record, tab: string, new_key: string = ""] {
   if (builtin? $label) {
     # a unit has one tab, because a unit has one thing to show
@@ -370,8 +372,8 @@ def key-page [id: string, user: string, cfg: record, secret: string = ""] {
 }
 
 # The tenant-facing guide, rendered straight from docs/site-guide.md through `.md`. The markdown
-# is the single source: the site page links here rather than restating it, so there's one copy to
-# keep true.
+# is the single source: the site page shows only the site's own facts and links each to its
+# section here (`/docs#keys`, from `## Keys {#keys}`), so there's one copy to keep true.
 def docs-page [user: string, cfg: record] {
   let src = $"($DOCS)/site-guide.md"
   if not ($src | path exists) {
@@ -789,6 +791,9 @@ def do-restart [label: string] {
           # is-empty guard; here the empty case is legitimate, so it defaults instead. Passing
           # $sess straight in would hand `nothing` to a `record` param and 500 the page.
           "/docs" => { docs-page (if ($sess | is-empty) { "" } else { who-of $sess }) $cfg }
+          # auth.nu, which the guide's "Sign in with Discord" has a site copy into its repo.
+          # Public like the guide, and plain text, so it reads in a browser and saves with curl.
+          "/docs/auth.nu" => { serve-file $DOCS "/docs/" $req.path "text/plain; charset=utf-8" }
           "/auth/logout" => {
             let hash = (cookie $req "session")
             if ($hash | is-not-empty) { do $ss.delete $hash }
