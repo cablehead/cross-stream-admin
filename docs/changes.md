@@ -3,6 +3,13 @@
 What's new for sites on cross.stream, newest first. The same list is at `/api/changes` as JSON,
 for an agent to read: `curl https://admin.<tenant>.cross.stream/api/changes`.
 
+## 2026-12-15: Sign in with Discord on your own site
+
+A site can have visitors sign in with Discord, without a Discord app of its own. Copy `auth.nu`
+from `https://admin.<tenant>.cross.stream/docs/auth.nu` into your repo, next to `serve.nu`, and
+wrap your handler with `auth handle`. The guide's Sign in with Discord section, at
+`/docs#discord`, has the whole of it.
+
 ## 2026-12-05: Keys expire
 
 All access keys now expire. Existing keys expire on December 5, 2027. The default expiry for a new

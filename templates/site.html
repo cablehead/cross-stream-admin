@@ -59,7 +59,11 @@ root):</small></p>
   <button type=button data-copy title="Copy" aria-label="Copy to clipboard"><svg width=15 height=15 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><rect x=9 y=9 width=13 height=13 rx=2></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><svg width=15 height=15 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M20 6 9 17l-5-5"></path></svg></button>
   {{ seturl | safe }}
 </figure>
-<p><small>Once that pushes, delete the key it replaced. Each push redeploys.</small></p>
+<p><small>Once that pushes, delete the key it replaced. Each push redeploys. <a href="/docs#first-push">Your first push, in the guide</a>.</small></p>
+{% else %}
+<h2>Push</h2>
+<pre><code>https://&lt;key&gt;@git.{{ tenant }}.cross.stream/{{ label }}.git</code></pre>
+<p><small>With a key below in place of <code>&lt;key&gt;</code>. Each push redeploys. <a href="/docs#first-push">Your first push, in the guide</a>.</small></p>
 {% endif %}
 
 <h2>Keys</h2>
@@ -79,32 +83,27 @@ root):</small></p>
 {% else %}
 <p><small>No key reaches this site yet.</small></p>
 {% endif %}
-<p><small>The keys that reach this site: they can push to it and read its logs. Add, change or
-remove keys on <a href="/keys">Keys</a>.</small></p>
+<p><small>Add, change or remove keys on <a href="/keys">Keys</a>. <a href="/docs#keys">Keys, in the guide</a>.</small></p>
 
 <h2>http-nu</h2>
 {% if http_nu %}
 <p>This site runs http-nu <strong>{{ http_nu }}</strong>, {% if http_nu_pinned %}pinned in its <code>cross-stream.nuon</code>{% else %}this VM's default{% endif %}.{% if http_nu_carried %} This VM carries {{ http_nu_carried }}.{% endif %}</p>
-<p><small>To move at your own pace, pin a version: <code>{ http_nu: "0.19.0" }</code>. Without a pin, a site runs the default, which moves only once every site has moved. Stock plugins come with the version you pick; a plugin committed in your repo has to be built for that version's nushell.</small></p>
 {% else %}
 <p><small>This VM has one http-nu, so there is nothing to pin yet.</small></p>
 {% endif %}
+<p><small><a href="/docs#http-nu">http-nu version, in the guide</a>.</small></p>
 
 <h2>Features</h2>
 {% if store or services or datastar %}
 <ul>
-  {% if store %}<li><strong>store</strong>, the embedded event store (<code>.cat</code>, <code>.append</code>, &hellip;), reachable in your handler; its path is <code>$HTTP_NU.store</code>. Per-site; persists across redeploys and restarts; removed only if you delete the site.</li>{% endif %}
-  {% if services %}<li><strong>services</strong>, actors, services, and actions.</li>{% endif %}
-  {% if datastar %}<li><strong>datastar</strong>, the Datastar JS bundle is served at <code>$DATASTAR_JS_PATH</code>.</li>{% endif %}
+  {% if store %}<li><code>store</code></li>{% endif %}
+  {% if services %}<li><code>services</code></li>{% endif %}
+  {% if datastar %}<li><code>datastar</code></li>{% endif %}
 </ul>
 {% else %}
-<p><small>None enabled. Add a <code>cross-stream.nuon</code> at your repo root, e.g. <code>{ store: true }</code>, to turn on the embedded store, services, datastar, or nushell plugins. Everything is off by default.</small></p>
+<p><small>None enabled.</small></p>
 {% endif %}
-<p><small><code>store</code>, <code>services</code> and <code>datastar</code> are booleans; <code>plugins</code> is a list of stock plugin names or paths to plugin binaries committed in your repo; <code>http_nu</code> pins a version. Those five keys are the only ones accepted. Unknown keys and malformed nuon are rejected at push time, with the reason in your <code>git push</code> output. See the <a href="/docs">site guide</a>.</small></p>
-
-<h2>Writing your site</h2>
-<p>The <a href="/docs">site guide</a> covers what to expect: which paths survive a deploy and which are wiped, where a SQLite file belongs, the manifest keys in full, and what to build against if you want to commit a static binary.</p>
-<p><small>Short version: the repo directory is rebuilt on every push, so keep anything you care about in <code>$env.CROSS_STREAM_SITE_STATE</code>.</small></p>
+<p><small><a href="/docs#features">Features, in the guide</a>.</small></p>
 
 <form method=post action=/restart>
   <input type=hidden name=label value="{{ label }}">
